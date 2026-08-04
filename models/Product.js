@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const productSchema = new mongoose.Schema({
   name: { type: String, required: true, unique: true, trim: true },
   price: { type: Number, required: true },
-  stockQty: { type: Number, required: true, default: 0 },
+  available: { type: Boolean, required: true, default: true },
 });
 
 module.exports = mongoose.model('Product', productSchema);

@@ -15,7 +15,7 @@ npm run dev              # starts server (needs nodemon) OR: npm start
 
 Both require header: `x-api-key: your_secret_key_here`
 
-### 1. Check stock
+### 1. Check availability
 `POST /api/check-stock`
 ```json
 {

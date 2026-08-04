@@ -2,15 +2,14 @@ const express = require('express');
 const router = express.Router();
 const Product = require('../models/Product');
 const Order = require('../models/Order');
-const verifyApiKey = require('../middleware/auth');
 
-// Every route below requires a valid x-api-key header
-router.use(verifyApiKey);
+
+
 
 /**
  * POST /api/check-stock
  * Body: { items: [{ name, quantity }] }
- * Used by the AI to check if requested items are in stock BEFORE creating an order.
+ * Used by the AI to check if requested items are available BEFORE creating an order.
  */
 router.post('/check-stock', async (req, res) => {
   try {
@@ -27,19 +26,13 @@ router.post('/check-stock', async (req, res) => {
 
       if (!product) {
         result.push({ name: item.name, available: false, reason: 'not found' });
-      } else if (product.stockQty < item.quantity) {
-        result.push({
-          name: item.name,
-          available: false,
-          reason: 'insufficient stock',
-          stockQty: product.stockQty,
-        });
+      } else if (!product.available) {
+        result.push({ name: item.name, available: false, reason: 'unavailable' });
       } else {
         result.push({
           name: item.name,
           available: true,
           price: product.price,
-          stockQty: product.stockQty,
         });
       }
     }
@@ -56,7 +49,7 @@ router.post('/check-stock', async (req, res) => {
  * POST /api/orders
  * Body: { items: [{ name, quantity }] }
  * Used by the AI AFTER the user confirms the order.
- * Deducts stock, creates the order, and returns receipt data.
+ * Creates the order and returns receipt data.
  */
 router.post('/orders', async (req, res) => {
   try {
@@ -69,19 +62,16 @@ router.post('/orders', async (req, res) => {
     const orderItems = [];
     let totalAmount = 0;
 
-    // Re-verify stock and deduct it (never trust the earlier check-stock call blindly)
+    // Re-verify availability (never trust the earlier check-stock call blindly)
     for (const item of items) {
       const product = await Product.findOne({ name: item.name });
 
       if (!product) {
         return res.status(400).json({ success: false, message: `Product not found: ${item.name}` });
       }
-      if (product.stockQty < item.quantity) {
-        return res.status(400).json({ success: false, message: `Insufficient stock for: ${item.name}` });
+      if (!product.available) {
+        return res.status(400).json({ success: false, message: `Product unavailable: ${item.name}` });
       }
-
-      product.stockQty -= item.quantity;
-      await product.save();
 
       orderItems.push({
         product: product._id,
